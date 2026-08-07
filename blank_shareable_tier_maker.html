@@ -1,0 +1,99 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Blank Tier Maker</title>
+<style>
+body{font-family:Arial,sans-serif;background:#222;color:#fff;margin:20px}
+h2{text-align:center}
+.controls{display:flex;gap:8px;justify-content:center;margin-bottom:16px;flex-wrap:wrap}
+.controls input{padding:9px 10px;border-radius:5px;border:1px solid #777;min-width:240px}
+.controls button{padding:9px 14px;border:0;border-radius:5px;cursor:pointer;font-weight:bold}
+.pool,.drop{min-height:55px;padding:8px}
+.pool{border:2px dashed #777;background:#333;margin-bottom:18px}
+.item{display:inline-block;padding:6px 10px;margin:4px;background:#f2f2f2;color:#111;border:1px solid #888;border-radius:5px;cursor:grab}
+.tier{display:flex;margin:6px 0;border:1px solid #444}
+.label{width:240px;font-weight:bold;padding:14px;color:#111;text-align:center}
+.drop{flex:1;background:#2f2f2f;border-left:2px solid #444}
+.small{font-size:12px;color:#bbb;text-align:center;margin-top:-8px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<h2>Tier Maker</h2>
+
+<div class="controls">
+  <input id="nameInput" type="text" placeholder="Add a name to rank">
+  <button id="addBtn">Add Name</button>
+  <button id="clearBtn">Clear Unranked</button>
+</div>
+<div class="small">Press Enter or click “Add Name” to add someone to the unranked pool.</div>
+
+<div class="pool" id="pool"></div>
+<div id="tiers"></div>
+
+<script>
+const tiers=[
+["⭐ S Tier (Not a Companion)","#ff5c5c"],
+["S","#ff8c42"],
+["A","#ffd54f"],
+["B","#8bc34a"],
+["C","#64b5f6"],
+["D","#bdbdbd"]
+];
+
+const pool=document.getElementById("pool");
+const input=document.getElementById("nameInput");
+const addBtn=document.getElementById("addBtn");
+const clearBtn=document.getElementById("clearBtn");
+
+function makeItem(name){
+  const el=document.createElement("div");
+  el.className="item";
+  el.draggable=true;
+  el.textContent=name;
+  return el;
+}
+
+function addName(){
+  const name=input.value.trim();
+  if(!name) return;
+  pool.appendChild(makeItem(name));
+  input.value="";
+  input.focus();
+}
+
+addBtn.addEventListener("click",addName);
+input.addEventListener("keydown",e=>{
+  if(e.key==="Enter") addName();
+});
+clearBtn.addEventListener("click",()=>{
+  pool.innerHTML="";
+});
+
+const container=document.getElementById("tiers");
+tiers.forEach(([name,color])=>{
+  const row=document.createElement("div");
+  row.className="tier";
+  row.innerHTML=`<div class="label" style="background:${color}">${name}</div><div class="drop"></div>`;
+  container.appendChild(row);
+});
+
+document.addEventListener("dragstart",e=>{
+  if(e.target.classList.contains("item")) window.dragItem=e.target;
+});
+
+document.addEventListener("dragover",e=>{
+  if(e.target.closest(".drop") || e.target.closest(".pool")) e.preventDefault();
+});
+
+document.addEventListener("drop",e=>{
+  const area=e.target.closest(".drop") || e.target.closest(".pool");
+  if(area && window.dragItem){
+    e.preventDefault();
+    area.appendChild(window.dragItem);
+  }
+});
+</script>
+</body>
+</html>
