@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companion Tier Maker</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#222;color:#fff;margin:0;padding:14px;user-select:none;-webkit-user-select:none}
+h2{text-align:center}
+.controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+.controls input{padding:10px;font-size:16px;min-width:220px;border-radius:6px;border:1px solid #777}
+.controls button{padding:10px 14px;border:0;border-radius:6px;font-weight:bold}
+.small{text-align:center;color:#bbb;font-size:12px;margin-bottom:12px}
+.pool,.drop{min-height:64px;padding:8px}
+.pool{background:#333;border:2px dashed #777;border-radius:8px;margin-bottom:14px}
+.item{display:inline-block;padding:9px 12px;margin:4px;background:#f2f2f2;color:#111;border:1px solid #888;border-radius:7px;cursor:grab;touch-action:none}
+.item.dragging{opacity:.25}
+.tier{display:flex;margin:6px 0;border:1px solid #444;border-radius:8px;overflow:hidden;min-height:74px}
+.label{width:210px;flex:0 0 210px;padding:14px 8px;color:#111;font-weight:bold;text-align:center;display:flex;align-items:center;justify-content:center}
+.drop{flex:1;background:#2d2d2d;border-left:2px solid #444}
+.drop-target{outline:3px solid #fff;outline-offset:-3px}
+.ghost{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%);padding:9px 12px;background:#f2f2f2;color:#111;border:1px solid #888;border-radius:7px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+@media(max-width:650px){
+ body{padding:10px}
+ .controls input{width:100%;min-width:0}
+ .controls button{flex:1}
+ .label{width:90px;flex-basis:90px;font-size:14px;padding:8px 4px}
+ .item{font-size:15px;min-height:44px;margin:3px}
+}
+</style>
+</head>
+<body>
+<h2>Companion Tier Maker</h2>
+<div class="controls">
+<input id="nameInput" placeholder="Add a name to rank" autocomplete="off">
+<button id="addBtn">Add Name</button>
+<button id="resetBtn">Reset</button>
+</div>
+<div class="small">Drag names with a mouse or your finger.</div>
+<div class="pool drop-zone" id="pool"></div>
+<div id="tiers"></div>
+
+<script>
+const tiers=[
+["⭐ S Tier (Not a Companion)","#ff5c5c"],
+["S","#ff8c42"],["A","#ffd54f"],["B","#8bc34a"],["C","#64b5f6"],["D","#bdbdbd"]
+];
+const pool=document.getElementById("pool"), input=document.getElementById("nameInput");
+const addBtn=document.getElementById("addBtn"), resetBtn=document.getElementById("resetBtn");
+const tierWrap=document.getElementById("tiers");
+
+function makeItem(name){
+ const el=document.createElement("div");
+ el.className="item";
+ el.textContent=name;
+ el.draggable=true;
+ el.addEventListener("pointerdown",pointerStart);
+ return el;
+}
+function addName(){
+ const n=input.value.trim();
+ if(!n)return;
+ pool.appendChild(makeItem(n));
+ input.value="";
+}
+addBtn.onclick=addName;
+input.addEventListener("keydown",e=>{if(e.key==="Enter")addName()});
+resetBtn.onclick=()=>document.querySelectorAll(".item").forEach(x=>pool.appendChild(x));
+
+tiers.forEach(([n,c])=>{
+ const row=document.createElement("div");
+ row.className="tier";
+ row.innerHTML=`<div class="label" style="background:${c}">${n}</div><div class="drop drop-zone"></div>`;
+ tierWrap.appendChild(row);
+});
+
+function clearTargets(){document.querySelectorAll(".drop-target").forEach(x=>x.classList.remove("drop-target"))}
+
+// Desktop
+let desktopItem=null;
+document.addEventListener("dragstart",e=>{
+ if(!e.target.classList.contains("item"))return;
+ desktopItem=e.target;
+ setTimeout(()=>e.target.classList.add("dragging"),0);
+});
+document.addEventListener("dragend",e=>{
+ if(e.target.classList.contains("item"))e.target.classList.remove("dragging");
+ desktopItem=null; clearTargets();
+});
+document.addEventListener("dragover",e=>{
+ const z=e.target.closest(".drop-zone");
+ if(!z)return;
+ e.preventDefault(); clearTargets(); z.classList.add("drop-target");
+});
+document.addEventListener("drop",e=>{
+ const z=e.target.closest(".drop-zone");
+ if(z&&desktopItem){e.preventDefault();z.appendChild(desktopItem)}
+ clearTargets();
+});
+
+// Touch / pen
+let active=null, ghost=null, pid=null;
+function pointerStart(e){
+ if(e.pointerType==="mouse")return;
+ active=e.currentTarget; pid=e.pointerId;
+ active.setPointerCapture(pid);
+ active.classList.add("dragging");
+ ghost=document.createElement("div");
+ ghost.className="ghost"; ghost.textContent=active.textContent;
+ document.body.appendChild(ghost);
+ moveGhost(e.clientX,e.clientY);
+ active.addEventListener("pointermove",pointerMove);
+ active.addEventListener("pointerup",pointerEnd);
+ active.addEventListener("pointercancel",cleanup);
+ e.preventDefault();
+}
+function pointerMove(e){
+ if(!active||e.pointerId!==pid)return;
+ moveGhost(e.clientX,e.clientY);
+ ghost.style.display="none";
+ const under=document.elementFromPoint(e.clientX,e.clientY);
+ ghost.style.display="block";
+ clearTargets();
+ const z=under&&under.closest(".drop-zone");
+ if(z)z.classList.add("drop-target");
+ if(e.clientY<70)window.scrollBy(0,-12);
+ if(e.clientY>window.innerHeight-70)window.scrollBy(0,12);
+ e.preventDefault();
+}
+function pointerEnd(e){
+ if(!active||e.pointerId!==pid)return;
+ ghost.style.display="none";
+ const under=document.elementFromPoint(e.clientX,e.clientY);
+ const z=under&&under.closest(".drop-zone");
+ if(z)z.appendChild(active);
+ cleanup();
+ e.preventDefault();
+}
+function cleanup(){
+ if(active){
+  active.classList.remove("dragging");
+  active.removeEventListener("pointermove",pointerMove);
+  active.removeEventListener("pointerup",pointerEnd);
+  active.removeEventListener("pointercancel",cleanup);
+ }
+ if(ghost)ghost.remove();
+ active=null; ghost=null; pid=null; clearTargets();
+}
+function moveGhost(x,y){ghost.style.left=x+"px";ghost.style.top=y+"px"}
+</script>
+</body>
+</html>
